@@ -1,0 +1,5 @@
+2026-11-28 08:02:14 INFO [api-server] Server started successfully
+2026-11-28 08:05:32 WARNING [auth-service] Multiple failed login attempts
+2026-11-28T08:10:02Z ERROR [database] Failed to acquire database connection
+[2026-11-28 08:12:44] [CRITICAL] [database] Database primary is unavailable
+DEBUG [worker] Queue batch received: 24 jobs

@@ -1,7 +1,12 @@
 import { parseLogText, validateLogFile } from "./parser/log-parser.js";
 import {
+  buildTimeline,
+  detectAnomalies,
+  summarizeErrors
+} from "./analytics/log-analytics.js";
+import {
   findDataset,
-  findDatasetStats,
+  findAnalyticsRecords,
   findDatasets,
   findLogs,
   insertDataset,
@@ -245,7 +250,7 @@ function parseLogFilters(url) {
 }
 
 function datasetPath(pathname) {
-  const match = pathname.match(/^\/api\/datasets\/([A-Za-z0-9_-]+)(?:\/(logs|stats))?$/);
+  const match = pathname.match(/^\/api\/datasets\/([A-Za-z0-9_-]+)(?:\/(logs|stats|errors|timeline|anomalies))?$/);
   return match ? { id: match[1], resource: match[2] || null } : null;
 }
 
@@ -291,7 +296,32 @@ async function routeDatasets(request, env, url) {
     if (!(await findDataset(db, path.id))) {
       throw new ApiError(404, "DATASET_NOT_FOUND", "The requested dataset does not exist.");
     }
-    return success(await findDatasetStats(db, path.id));
+    const records = await findAnalyticsRecords(db, path.id, parseLogFilters(url));
+    const byLevel = { DEBUG: 0, INFO: 0, WARN: 0, ERROR: 0, CRITICAL: 0, UNKNOWN: 0 };
+    records.forEach((record) => {
+      byLevel[record.level] = (byLevel[record.level] || 0) + 1;
+    });
+    const totalRecords = records.length;
+    return success({
+      totalRecords,
+      byLevel,
+      errorPercentage: totalRecords ? (100 * byLevel.ERROR) / totalRecords : 0,
+      criticalPercentage: totalRecords ? (100 * byLevel.CRITICAL) / totalRecords : 0
+    });
+  }
+
+  if (["errors", "timeline", "anomalies"].includes(path.resource)) {
+    if (request.method !== "GET") {
+      return failure(405, "METHOD_NOT_ALLOWED", "Use GET for this endpoint.");
+    }
+    if (!(await findDataset(db, path.id))) {
+      throw new ApiError(404, "DATASET_NOT_FOUND", "The requested dataset does not exist.");
+    }
+    const records = await findAnalyticsRecords(db, path.id, parseLogFilters(url));
+
+    if (path.resource === "errors") return success(summarizeErrors(records));
+    if (path.resource === "timeline") return success(buildTimeline(records));
+    return success({ anomalies: detectAnomalies(records) });
   }
 
   if (request.method === "GET") {

@@ -1,12 +1,14 @@
-# CloudLog API (Phase 4)
+# CloudLog API
 
 The Worker serves the static dashboard and REST API from one origin. Dataset uploads are stored in D1. The standalone `/api/parse` endpoint remains a non-persistent parser preview.
 
 ## Local development
 
-Use Node.js 22 or newer and install dependencies once with `npm install`, then start Wrangler:
+Use Node.js 22 or newer, install dependencies, apply the local D1 migration and start Wrangler:
 
 ```powershell
+npm install
+npm run db:migrate:local
 npm run dev
 ```
 
@@ -45,6 +47,9 @@ Uploads must be non-empty, no larger than 5 MiB, and contain no more than 1,000 
 | `DELETE` | `/api/datasets/{id}` | Delete a dataset and its log records |
 | `GET` | `/api/datasets/{id}/stats` | Read total records and counts by level |
 | `GET` | `/api/datasets/{id}/logs` | Search and page through records |
+| `GET` | `/api/datasets/{id}/errors` | Find repeated errors, common warnings and critical events |
+| `GET` | `/api/datasets/{id}/timeline` | Get UTC hourly counts |
+| `GET` | `/api/datasets/{id}/anomalies` | Get rule-based anomaly alerts |
 
 Dataset uploads use the same multipart or JSON formats as `/api/parse`. The application caps each upload at 1,000 records to keep D1 writes and free Worker CPU usage bounded.
 
@@ -58,6 +63,8 @@ Log query parameters:
 | `to` | Inclusive end date in `YYYY-MM-DD` form |
 | `limit` | Page size, default 50, maximum 100 |
 | `offset` | Number of matching records to skip |
+
+`q`, `level`, `from` and `to` are also accepted by the stats, errors, timeline and anomalies endpoints, so dashboard analytics reflect the current filters.
 
 Example:
 

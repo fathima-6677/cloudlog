@@ -94,24 +94,7 @@ export async function removeDataset(db, id) {
   return result.meta.changes > 0;
 }
 
-export async function findDatasetStats(db, datasetId) {
-  const result = await db.prepare(
-    `SELECT level, COUNT(*) AS count
-     FROM log_records
-     WHERE dataset_id = ?
-     GROUP BY level`
-  ).bind(datasetId).all();
-  const byLevel = Object.fromEntries(result.results.map((row) => [row.level, row.count]));
-  const totalRecords = Object.values(byLevel).reduce((total, count) => total + count, 0);
-
-  return {
-    totalRecords,
-    byLevel,
-    errorPercentage: totalRecords ? (100 * (byLevel.ERROR || 0)) / totalRecords : 0
-  };
-}
-
-export async function findLogs(db, datasetId, filters) {
+function buildRecordConditions(datasetId, filters) {
   const conditions = ["dataset_id = ?"];
   const parameters = [datasetId];
 
@@ -132,7 +115,11 @@ export async function findLogs(db, datasetId, filters) {
     parameters.push(`${filters.toNextDay} 00:00:00`);
   }
 
-  const whereClause = conditions.join(" AND ");
+  return { whereClause: conditions.join(" AND "), parameters };
+}
+
+export async function findLogs(db, datasetId, filters) {
+  const { whereClause, parameters } = buildRecordConditions(datasetId, filters);
   const countResult = await db.prepare(
     `SELECT COUNT(*) AS total
      FROM log_records
@@ -162,4 +149,23 @@ export async function findLogs(db, datasetId, filters) {
     limit: filters.limit,
     offset: filters.offset
   };
+}
+
+export async function findAnalyticsRecords(db, datasetId, filters = {}) {
+  const { whereClause, parameters } = buildRecordConditions(datasetId, filters);
+  const result = await db.prepare(
+    `SELECT timestamp, level, source, message, line_number
+     FROM log_records
+     WHERE ${whereClause}
+     ORDER BY timestamp ASC, line_number ASC
+     LIMIT 1000`
+  ).bind(...parameters).all();
+
+  return result.results.map((row) => ({
+    timestamp: row.timestamp,
+    level: row.level,
+    source: row.source,
+    message: row.message,
+    lineNumber: row.line_number
+  }));
 }

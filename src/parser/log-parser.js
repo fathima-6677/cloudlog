@@ -124,6 +124,10 @@ export function parseLogText(text, options = {}) {
   if (typeof text !== "string") {
     throw new TypeError("Log content must be a string.");
   }
+  if (options.maxRecords !== undefined &&
+      (!Number.isSafeInteger(options.maxRecords) || options.maxRecords < 1)) {
+    throw new TypeError("maxRecords must be a positive safe integer.");
+  }
 
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const records = [];
@@ -135,6 +139,11 @@ export function parseLogText(text, options = {}) {
     if (!rawLine.trim()) {
       blankLineCount += 1;
       continue;
+    }
+    if (options.maxRecords !== undefined && records.length >= options.maxRecords) {
+      const error = new RangeError(`Log content exceeds the ${options.maxRecords}-record limit.`);
+      error.code = "TOO_MANY_RECORDS";
+      throw error;
     }
 
     const line = rawLine.trim();

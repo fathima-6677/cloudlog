@@ -56,3 +56,10 @@ test("handles empty text without creating records", async () => {
   assert.equal(result.summary.parsedCount, 0);
   assert.equal(result.summary.blankLineCount, 1);
 });
+
+test("enforces a caller-provided record limit while parsing", () => {
+  assert.throws(
+    () => parseLogText("INFO first\nINFO second", { maxRecords: 1 }),
+    (error) => error.code === "TOO_MANY_RECORDS"
+  );
+});

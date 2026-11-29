@@ -7,7 +7,7 @@
     {
       "binding": "DB",
       "database_name": "cloudlog-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "2aa81341-291a-4a86-8d31-4a0ce0ece34b",
       "migrations_dir": "./migrations"
     }
   ],
